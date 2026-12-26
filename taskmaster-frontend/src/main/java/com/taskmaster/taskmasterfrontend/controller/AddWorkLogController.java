@@ -27,6 +27,7 @@ import java.util.Map;
  */
 public class AddWorkLogController {
 
+    @FXML private Label titleLabel;
     @FXML private SmartDatePicker datePicker;
     @FXML private TextField hoursField;
     @FXML private ComboBox<String> activityTypeCombo;
@@ -61,8 +62,6 @@ public class AddWorkLogController {
 
     /**
      * Establece el identificador de la tarea a la que pertenece el worklog.
-     *
-     * @param taskId Identificador de la tarea.
      */
     public void setTaskId(Long taskId) {
         this.taskId = taskId;
@@ -70,8 +69,6 @@ public class AddWorkLogController {
 
     /**
      * Registra el callback que se ejecutará tras guardar correctamente el worklog.
-     *
-     * @param callback Acción a ejecutar al completar el guardado.
      */
     public void setOnWorkLogAdded(Runnable callback) {
         this.onWorkLogAdded = callback;
@@ -88,7 +85,7 @@ public class AddWorkLogController {
         activityTypeCombo.setValue(lm.get("activity.DEVELOPMENT"));
         datePicker.setValue(LocalDate.now());
         hoursField.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (!newVal.matches("\\d*\\.?\\d*")) {
+            if (!newVal.matches("\\d*[.,]?\\d*")) {
                 hoursField.setText(oldVal);
             }
         });
@@ -97,12 +94,10 @@ public class AddWorkLogController {
 
     /**
      * Precarga el formulario con los datos de un worklog existente para su edición.
-     *
-     * @param logId Identificador del worklog a editar.
-     * @param log   Nodo JSON con los datos actuales del worklog.
      */
     public void initData(Long logId, JsonNode log) {
         this.editingLogId = logId;
+        titleLabel.setText(lm.get("task.detail.worklog.edit"));
         datePicker.setValue(LocalDate.parse(log.path("date").asText().substring(0, 10)));
         hoursField.setText(log.path("hours").asText());
         noteField.setText(log.path("note").isNull() ? "" : log.path("note").asText());
@@ -119,7 +114,7 @@ public class AddWorkLogController {
         if (!validate()) return;
         hideError();
 
-        BigDecimal hours       = new BigDecimal(hoursField.getText().trim());
+        BigDecimal hours       = new BigDecimal(normalizedHours());
         String activityType    = getActivityTypes().get(activityTypeCombo.getValue());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("date",         datePicker.getValue().toString());
@@ -138,7 +133,6 @@ public class AddWorkLogController {
      * Envía los datos del worklog al backend en un hilo secundario.
      *
      * @param endpoint ruta del endpoint (crear o actualizar según {@code editingLogId})
-     * @param body     datos del worklog a enviar
      */
     private void saveWorkLogAsync(String endpoint, Map<String, Object> body) {
         Thread t = new Thread(() -> {
@@ -173,15 +167,13 @@ public class AddWorkLogController {
     /**
      * Valida los campos del formulario y muestra el error correspondiente
      * si alguno no es válido.
-     *
-     * @return {@code true} si todos los campos son válidos, {@code false} en caso contrario.
      */
     private boolean validate() {
         if (datePicker.getValue() == null) {
             showError(lm.get("worklog.error.date"));
             return false;
         }
-        String hoursText = hoursField.getText().trim();
+        String hoursText = normalizedHours();
         if (hoursText.isEmpty()) {
             showError(lm.get("worklog.error.hours.empty"));
             return false;
@@ -204,9 +196,15 @@ public class AddWorkLogController {
     }
 
     /**
+     * Devuelve el texto del campo de horas sin espacios y con la coma decimal
+     * convertida en punto, que es lo que admite {@link BigDecimal}.
+     */
+    private String normalizedHours() {
+        return hoursField.getText().trim().replace(',', '.');
+    }
+
+    /**
      * Muestra un mensaje de error en la etiqueta de error del formulario.
-     *
-     * @param msg Mensaje de error a mostrar.
      */
     private void showError(String msg) {
         errorLabel.setText(msg);
@@ -222,9 +220,6 @@ public class AddWorkLogController {
         errorLabel.setManaged(false);
     }
 
-    /**
-     * Cierra el diálogo actual.
-     */
     private void closeDialog() {
         ((Stage) datePicker.getScene().getWindow()).close();
     }

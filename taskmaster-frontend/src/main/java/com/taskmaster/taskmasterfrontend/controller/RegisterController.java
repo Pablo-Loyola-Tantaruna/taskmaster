@@ -16,6 +16,7 @@ import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
 
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.HashMap;
 
@@ -61,7 +62,8 @@ public class RegisterController {
     /**
      * Valida el formulario y envía la solicitud de registro al backend.
      *
-     * <p>Comprueba que todos los campos estén rellenos, que se haya
+     * <p>Comprueba que todos los campos estén rellenos, que la contraseña
+     * tenga al menos 6 caracteres y no supere los 72 bytes, que se haya
      * seleccionado una fecha de nacimiento y que el usuario tenga al menos
      * 14 años. Si el registro es exitoso, navega a la pantalla de login.</p>
      */
@@ -82,12 +84,17 @@ public class RegisterController {
             return;
         }
 
+        // BCrypt no admite más de 72 bytes UTF-8 (una «ñ» ocupa dos)
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            showError(lm.get("common.error.password.too.long"));
+            return;
+        }
+
         if (birthDate == null) {
             showError(lm.get("common.birthdate.prompt"));
             return;
         }
 
-        // Validamos edad mínima de 14 años
         if (birthDate.isAfter(LocalDate.now().minusYears(14))) {
             showError(lm.get("register.error.age"));
             return;
@@ -106,10 +113,8 @@ public class RegisterController {
 
                 Platform.runLater(() -> {
                     if (response.statusCode() == 201) {
-                        // Registro exitoso: navegamos al login
                         handleGoToLogin();
                     } else {
-                        // Intentamos mostrar el mensaje de error del backend
                         try {
                             JsonNode json = objectMapper.readTree(response.body());
                             String msg = json.has("message")
@@ -158,7 +163,7 @@ public class RegisterController {
 
     /**
      * Devuelve la URL externa del CSS del tema Amatista.
-     * Usado como tema por defecto en las pantallas de login, registro y seguridad.
+     * Usado como tema por defecto en las pantallas de login y registro.
      *
      * @return URL externa del fichero CSS, o {@code null} si no se encuentra
      */
@@ -170,8 +175,6 @@ public class RegisterController {
 
     /**
      * Muestra un mensaje de error en la etiqueta de error de la pantalla.
-     *
-     * @param message Mensaje de error a mostrar.
      */
     private void showError(String message) {
         errorLabel.setText(message);

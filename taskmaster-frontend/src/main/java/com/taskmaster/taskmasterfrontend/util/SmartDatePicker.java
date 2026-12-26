@@ -7,6 +7,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.Popup;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.YearMonth;
@@ -15,7 +16,7 @@ import java.util.Locale;
 import java.util.function.UnaryOperator;
 
 /**
- * Selector de fecha ergonómico: TextField con máscara DD/MM/AAAA más un
+ * Selector de fecha ergonómico: TextField con máscara día/mes/año más un
  * botón que abre un popup de calendario con combos directos de mes y año.
  * Sustituye al DatePicker nativo exponiendo la misma API básica:
  * getValue(), setValue() y valueProperty().
@@ -24,6 +25,7 @@ public class SmartDatePicker extends HBox {
 
     // ─── Estado ────────────────────────────────────────────────────────────────
 
+    private final LanguageManager lm = LanguageManager.getInstance();
     private final ObjectProperty<LocalDate> value = new SimpleObjectProperty<>();
 
     private final TextField  textField = new TextField();
@@ -76,7 +78,7 @@ public class SmartDatePicker extends HBox {
     // ─── TextField con máscara DD/MM/AAAA ──────────────────────────────────────
 
     private void buildTextField() {
-        textField.setPromptText("DD/MM/AAAA");
+        textField.setPromptText(lm.get("common.date.mask"));
         textField.getStyleClass().add("smart-date-field");
         textField.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(textField, Priority.ALWAYS);
@@ -96,7 +98,6 @@ public class SmartDatePicker extends HBox {
             }
         });
 
-        // Validar al perder el foco
         textField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
             if (!isFocused) validateAndStyle();
         });
@@ -104,13 +105,11 @@ public class SmartDatePicker extends HBox {
 
     private UnaryOperator<TextFormatter.Change> buildMaskFilter() {
         return change -> {
-            // Construir dígitos del nuevo texto propuesto
             String raw = change.getControlNewText().replaceAll("[^0-9]", "");
             if (raw.length() > 8) raw = raw.substring(0, 8);
 
             String formatted = applyMask(raw);
 
-            // Reemplazar todo el contenido con el texto reformateado
             change.setRange(0, change.getControlText().length());
             change.setText(formatted);
             change.setCaretPosition(formatted.length());
@@ -213,9 +212,9 @@ public class SmartDatePicker extends HBox {
 
         monthCombo = new ComboBox<>();
         styleHeaderCombo(monthCombo);
-        Locale spanishLocale = Locale.of("es", "ES");
+        Locale locale = lm.getCurrentLocale();
         for (int m = 1; m <= 12; m++) {
-            String name = Month.of(m).getDisplayName(TextStyle.FULL, spanishLocale);
+            String name = Month.of(m).getDisplayName(TextStyle.FULL, locale);
             monthCombo.getItems().add(capitalize(name));
         }
         monthCombo.setOnAction(e -> {
@@ -252,11 +251,11 @@ public class SmartDatePicker extends HBox {
         VBox body = new VBox(4);
         body.setStyle("-fx-background-color: -tm-bg-surface; -fx-background-radius: 0 0 8 8; -fx-padding: 10;");
 
-        String[] dayNames = {"L", "M", "X", "J", "V", "S", "D"};
+        Locale locale = lm.getCurrentLocale();
         GridPane daysHeader = new GridPane();
         daysHeader.setHgap(2);
         for (int i = 0; i < 7; i++) {
-            Label lbl = new Label(dayNames[i]);
+            Label lbl = new Label(DayOfWeek.of(i + 1).getDisplayName(TextStyle.NARROW, locale));
             lbl.setStyle(
                 "-fx-font-size: 11px; -fx-text-fill: -tm-text-muted;" +
                 "-fx-font-weight: bold; -fx-min-width: 32px; -fx-alignment: CENTER;"
@@ -284,14 +283,12 @@ public class SmartDatePicker extends HBox {
         int col = startCol;
         int row = 0;
 
-        // Relleno del mes anterior
         YearMonth prevMonth = displayedMonth.minusMonths(1);
         int prevLen = prevMonth.lengthOfMonth();
         for (int i = 0; i < startCol; i++) {
             calGrid.add(otherMonthLabel(prevLen - startCol + 1 + i), i, 0);
         }
 
-        // Días del mes actual
         for (int day = 1; day <= displayedMonth.lengthOfMonth(); day++) {
             LocalDate date = displayedMonth.atDay(day);
             Button btn = dayButton(day, date.equals(today), date.equals(selected));
@@ -301,7 +298,6 @@ public class SmartDatePicker extends HBox {
             if (col == 7) { col = 0; row++; }
         }
 
-        // Relleno del mes siguiente
         int nextDay = 1;
         while (col > 0 && col < 7) {
             calGrid.add(otherMonthLabel(nextDay++), col++, row);
@@ -309,7 +305,6 @@ public class SmartDatePicker extends HBox {
     }
 
     private void syncHeaderCombos() {
-        // Actualizar combos sin disparar sus listeners
         monthCombo.getSelectionModel().select(displayedMonth.getMonthValue() - 1);
         int yearIdx = yearCombo.getItems().indexOf(displayedMonth.getYear());
         if (yearIdx >= 0) yearCombo.getSelectionModel().select(yearIdx);

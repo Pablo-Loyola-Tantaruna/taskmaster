@@ -7,6 +7,7 @@ import com.taskmaster.taskmasterfrontend.util.DialogUtil;
 import com.taskmaster.taskmasterfrontend.util.AppContext;
 import com.taskmaster.taskmasterfrontend.util.AvatarView;
 import com.taskmaster.taskmasterfrontend.util.LanguageManager;
+import com.taskmaster.taskmasterfrontend.util.ProgressBarHelper;
 import com.taskmaster.taskmasterfrontend.util.ThemeManager;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -82,8 +83,6 @@ public class ProfileController {
 
     /**
      * Registra el callback que se ejecutará tras actualizar el perfil o el avatar.
-     *
-     * @param callback acción a ejecutar al completar la actualización
      */
     public void setOnProfileUpdated(Runnable callback) {
         this.onProfileUpdated = callback;
@@ -113,7 +112,6 @@ public class ProfileController {
         avatarView = new AvatarView(80);
         avatarView.loadForCurrentUser();
 
-        // Icono de cámara en la esquina inferior derecha del avatar
         StackPane cameraButton = new StackPane();
         cameraButton.getStyleClass().add("btn-camera-icon");
         FontIcon cameraIcon = new FontIcon("fas-camera");
@@ -129,8 +127,6 @@ public class ProfileController {
     /**
      * Muestra un menú contextual con las opciones de cambiar y eliminar avatar.
      * La opción de eliminar solo aparece si el usuario tiene avatar asignado.
-     *
-     * @param anchor nodo sobre el que se ancla el menú
      */
     private void showAvatarMenu(Node anchor) {
         ContextMenu menu = new ContextMenu();
@@ -159,12 +155,11 @@ public class ProfileController {
         FileChooser fileChooser = new FileChooser();
         fileChooser.setTitle(lm.get("profile.avatar.title"));
         fileChooser.getExtensionFilters().add(
-                new FileChooser.ExtensionFilter("Imágenes", "*.png", "*.jpg", "*.jpeg"));
+                new FileChooser.ExtensionFilter(lm.get("profile.avatar.filter"), "*.png", "*.jpg", "*.jpeg"));
 
         File selected = fileChooser.showOpenDialog(avatarContainer.getScene().getWindow());
         if (selected == null) return;
 
-        // Validación de tamaño local antes de abrir el diálogo de recorte
         if (selected.length() > 2 * 1024 * 1024) {
             showAlert(lm.get("error.title"), lm.get("profile.avatar.too.large"));
             return;
@@ -186,8 +181,6 @@ public class ProfileController {
     /**
      * Abre el diálogo modal de recorte circular y, si el usuario confirma,
      * inicia la subida del avatar al backend.
-     *
-     * @param image imagen fuente seleccionada por el usuario
      */
     private void openCropDialog(Image image) {
         try {
@@ -220,8 +213,6 @@ public class ProfileController {
 
     /**
      * Sube los bytes PNG del avatar recortado al backend en un hilo secundario.
-     *
-     * @param pngBytes bytes de la imagen recortada en formato PNG
      */
     private void uploadAvatar(byte[] pngBytes) {
         Thread t = new Thread(() -> {
@@ -365,8 +356,6 @@ public class ProfileController {
 
     /**
      * Rellena los campos de la vista con los datos del perfil.
-     *
-     * @param user nodo JSON con los datos del usuario
      */
     private void renderProfile(JsonNode user) {
         String username = user.get("username").asText();
@@ -376,7 +365,6 @@ public class ProfileController {
         usernameValueLabel.setText(username);
         emailLabel.setText(email);
 
-        // Fecha de nacimiento
         if (user.has("birthDate") && !user.get("birthDate").isNull()) {
             try {
                 LocalDate bd = LocalDate.parse(user.get("birthDate").asText().substring(0, 10));
@@ -387,7 +375,6 @@ public class ProfileController {
             }
         }
 
-        // Fecha de registro
         if (user.has("createdAt") && !user.get("createdAt").isNull()) {
             try {
                 LocalDateTime ca = LocalDateTime.parse(user.get("createdAt").asText());
@@ -401,8 +388,6 @@ public class ProfileController {
 
     /**
      * Construye las tarjetas de estadísticas y actualiza la barra de progreso.
-     *
-     * @param stats nodo JSON con las estadísticas del usuario
      */
     private void renderStats(JsonNode stats) {
         long total      = stats.get("totalTasks").asLong();
@@ -426,13 +411,8 @@ public class ProfileController {
             HBox.setHgrow(c, Priority.ALWAYS);
         }
 
-        // Barra de progreso
         completionRateLabel.setText(rate + "% " + lm.get("profile.stats.rate").toLowerCase());
-        double fraction = Math.max(0, Math.min(rate, 100)) / 100.0;
-        Region track = (Region) completionBarFill.getParent();
-        // Sin limitar maxWidth, el StackPane del fondo estira el relleno a todo el ancho
-        completionBarFill.setMaxWidth(Region.USE_PREF_SIZE);
-        completionBarFill.prefWidthProperty().bind(track.widthProperty().multiply(fraction));
+        ProgressBarHelper.bindFill((Region) completionBarFill.getParent(), completionBarFill, rate);
 
         renderEstimation(stats);
     }
@@ -441,8 +421,6 @@ public class ProfileController {
      * Construye el bloque «Estimado frente a registrado» (FUN-4): horas estimadas, horas
      * registradas y desviación (en horas y en %) de las tareas completadas o entregadas con
      * estimación. Sin datos, la desviación se muestra como «—» y la nota lo explica.
-     *
-     * @param stats nodo JSON con las estadísticas del usuario
      */
     private void renderEstimation(JsonNode stats) {
         long count          = stats.path("estimatedTaskCount").asLong(0);
@@ -505,7 +483,6 @@ public class ProfileController {
         LocalDate today    = LocalDate.now();
         LocalDate yesterday = today.minusDays(1);
 
-        // Agrupamos las entradas por período de tiempo
         LinkedHashMap<String, List<JsonNode>> groups = new LinkedHashMap<>();
         for (JsonNode entry : entries) {
             LocalDate date = LocalDateTime.parse(entry.get("createdAt").asText()).toLocalDate();
@@ -520,7 +497,6 @@ public class ProfileController {
 
         boolean firstGroup = true;
         for (Map.Entry<String, List<JsonNode>> group : groups.entrySet()) {
-            // Separador entre grupos
             if (!firstGroup) {
                 Separator sep = new Separator();
                 sep.setStyle("-fx-background-color: #f0f0f0;");
@@ -528,12 +504,10 @@ public class ProfileController {
             }
             firstGroup = false;
 
-            // Cabecera del grupo
             Label groupLabel = new Label(group.getKey());
             groupLabel.getStyleClass().add("sidebar-section-label");
             activityLogContainer.getChildren().add(groupLabel);
 
-            // Entradas del grupo
             List<JsonNode> groupEntries = group.getValue();
             for (int i = 0; i < groupEntries.size(); i++) {
                 JsonNode entry = groupEntries.get(i);
@@ -584,10 +558,7 @@ public class ProfileController {
     /**
      * Crea una tarjeta de estadística con un número destacado y etiqueta descriptiva.
      *
-     * @param number valor numérico a mostrar
-     * @param label  etiqueta descriptiva
      * @param color  color hex del número
-     * @return {@link VBox} con la tarjeta
      */
     private VBox createStatCard(String number, String label, String color) {
         VBox card = new VBox(4);
@@ -647,8 +618,6 @@ public class ProfileController {
     /**
      * Aplica el tema activo del {@link ThemeManager} a la escena indicada,
      * cargando primero el CSS base y luego el CSS del tema activo si es distinto.
-     *
-     * @param scene escena a la que aplicar el tema
      */
     private void applyThemeToScene(Scene scene) {
         ThemeManager tm = ThemeManager.getInstance();
@@ -660,7 +629,6 @@ public class ProfileController {
             scene.getStylesheets().add(baseResource.toExternalForm());
         }
 
-        // CSS del tema activo si es distinto al base
         String cssPath = "/com/taskmaster/taskmasterfrontend/themes/"
                 + tm.getCssFileNamePublic();
         var themeResource = getClass().getResource(cssPath);
@@ -678,7 +646,6 @@ public class ProfileController {
      * Devuelve el icono correspondiente al tipo de acción del historial.
      *
      * @param actionType Código del tipo de acción (p.ej. {@code "TASK_CREATED"}).
-     * @return Icono representativo de la acción.
      */
     private String getActivityIcon(String actionType) {
         return switch (actionType) {
@@ -701,9 +668,6 @@ public class ProfileController {
 
     /**
      * Devuelve el color hex asociado al tipo de acción del historial.
-     *
-     * @param actionType Código del tipo de acción.
-     * @return Color en formato hex (p.ej. {@code "#22c55e"}).
      */
     private String getActivityColor(String actionType) {
         return switch (actionType) {
@@ -719,11 +683,8 @@ public class ProfileController {
     /**
      * Construye el texto descriptivo de una entrada del historial.
      *
-     * @param actionType código del tipo de acción
-     * @param entityName nombre de la entidad afectada
      * @param oldValue   valor anterior, o {@code null}
      * @param newValue   valor posterior, o {@code null}
-     * @return texto descriptivo localizado
      */
     private String getActivityDescription(String actionType, String entityName,
                                           String oldValue, String newValue) {
@@ -766,9 +727,6 @@ public class ProfileController {
 
     /**
      * Muestra un diálogo de información con el título y mensaje indicados.
-     *
-     * @param title   Título del diálogo.
-     * @param message Mensaje a mostrar.
      */
     private void showAlert(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);

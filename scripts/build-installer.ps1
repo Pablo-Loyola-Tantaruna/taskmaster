@@ -28,10 +28,10 @@
     Carpeta de destino. Por defecto taskmaster-frontend\target\installer\dist.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 1.2.1
+    powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 1.2.2
 #>
 param(
-    [string]$Version = '1.2.1',
+    [string]$Version = '1.2.2',
     [ValidateSet('exe', 'app-image')]
     [string]$Tipo = 'exe',
     [string]$Salida = ''

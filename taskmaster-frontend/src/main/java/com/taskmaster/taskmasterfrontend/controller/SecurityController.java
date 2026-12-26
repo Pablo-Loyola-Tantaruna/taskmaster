@@ -176,6 +176,11 @@ public class SecurityController {
             showError(lm.get("common.error.password.length"));
             return;
         }
+        // BCrypt no admite más de 72 bytes UTF-8 (una «ñ» ocupa dos)
+        if (newPass.getBytes(StandardCharsets.UTF_8).length > 72) {
+            showError(lm.get("common.error.password.too.long"));
+            return;
+        }
 
         Thread t = new Thread(() -> {
             try {
@@ -290,7 +295,6 @@ public class SecurityController {
     /**
      * Ejecuta la eliminación de cuenta en un hilo secundario.
      *
-     * @param password contraseña confirmada por el usuario
      * @param stage    ventana principal para navegar al login tras el borrado
      */
     private void deleteAccountAsync(String password, Stage stage) {
@@ -322,8 +326,6 @@ public class SecurityController {
     /**
      * Carga la vista de login y reemplaza la escena actual con ella
      * tras la eliminación exitosa de la cuenta.
-     *
-     * @param stage ventana principal de la aplicación
      */
     private void navigateToLogin(Stage stage) {
         try {
@@ -353,7 +355,7 @@ public class SecurityController {
 
     /**
      * Devuelve la URL externa del CSS del tema Amatista.
-     * Usado como tema por defecto en las pantallas de login, registro y seguridad.
+     * Usado como tema por defecto en las pantallas de login y registro.
      *
      * @return URL externa del fichero CSS, o {@code null} si no se encuentra
      */
@@ -366,8 +368,6 @@ public class SecurityController {
     /**
      * Muestra un mensaje de error en la etiqueta de error del formulario
      * de cambio de contraseña.
-     *
-     * @param msg Mensaje de error a mostrar.
      */
     private void showError(String msg) {
         passwordErrorLabel.setText(msg);
@@ -385,8 +385,6 @@ public class SecurityController {
 
     /**
      * Muestra un diálogo de información con el mensaje indicado.
-     *
-     * @param msg Mensaje a mostrar.
      */
     private void showInfo(String msg) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
